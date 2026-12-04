@@ -1,0 +1,37 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: shop
+      POSTGRES_PASSWORD: shop
+      POSTGRES_DB: shop
+    volumes:
+      # PostgreSQL runs these SQL files once, in name order, when it creates the database.
+      - ./migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # -h localhost: while PostgreSQL creates the database, its temporary server
+      # listens on a socket only, so the check passes once the final server is up.
+      test: ["CMD-SHELL", "pg_isready -h localhost -U shop -d shop"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://shop:shop@db:5432/shop
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  test:
+    build: .
+    command: pytest
+    environment:
+      DATABASE_URL: postgresql+psycopg://shop:shop@db:5432/shop
+    profiles: [test]
+    depends_on:
+      db:
+        condition: service_healthy
